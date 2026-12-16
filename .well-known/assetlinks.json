@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.quigmire1.hogyeongcrew",
+      "sha256_cert_fingerprints": [
+        "30:0E:4B:65:E7:B2:CE:DC:0E:9F:5F:B6:83:FA:23:45:F3:2A:D6:39:F2:BF:4D:C9:F9:C1:08:B1:07:C4:1A:32"
+      ]
+    }
+  }
+]
