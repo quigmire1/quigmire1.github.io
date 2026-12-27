@@ -28,8 +28,9 @@ r=await worker.fetch(request('/api/data?offset=150&pageSize=50'),env);payload=aw
 assert.ok(calls.some(c=>c.body.query?.includes('OFFSET 150')));
 r=await worker.fetch(request('/api/data?offset=-1'),env);assert.equal(r.status,400);
 r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'test'})}),env);
-assert.equal(r.status,503);assert.ok(!(await r.text()).includes('fixture-only'));
-r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),{...env,OPENAI_API_KEY:'fixture-openai'});
+payload=await r.json();assert.equal(r.status,200);assert.equal(payload.engines.length,2);assert.ok(payload.engines[0].answer.includes('AI가 질문의 정답을 판정한 것은 아닙니다.'));
+assert.ok(!calls.some(c=>c.url.includes('api.openai.com')));
+r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),{...env,OPENAI_API_KEY:'fixture-openai',PUBLIC_AI_ENABLED:'true'});
 payload=await r.json();assert.equal(r.status,200);assert.equal(payload.engines.length,2);
 assert.ok(payload.engines[0].evidence.includes('ge1'));assert.ok(payload.engines[1].evidence.includes('se1'));
 assert.ok(calls.some(c=>c.body.query?.includes('LIKE ANY')&&c.body.params?.length));
@@ -41,5 +42,9 @@ for(const path of ['/','/app.js','/data.js','/style.css','/schema.sql','/schema.
 process.env.APP_USERNAME='test-user';process.env.APP_PASSWORD='test-pass';
 r=await handle(request('/api/data'),'data');assert.equal(r.status,401);
 r=await handle(new Request('https://test.example/api/data',{headers:{Authorization:'Basic '+Buffer.from('test-user:test-pass').toString('base64')}}),'data');assert.equal(r.status,200);
+Object.assign(process.env,env);
+r=await handle(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),'compare');
+assert.equal(r.status,200);assert.ok((await r.json()).engines[0].answer.includes('검색어와 일치하는'));
+for(const key of Object.keys(env))delete process.env[key];
 delete process.env.APP_USERNAME;delete process.env.APP_PASSWORD;
 console.log('Passed API route, secret redaction, read-only query, schema response, allowlist, and asset tests');

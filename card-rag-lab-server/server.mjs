@@ -27,17 +27,18 @@ if(!existsSync(built)){
   if(build.status!==0)throw new Error('Build failed');
 }
 const worker=(await import('./dist/server/index.js')).default;
-const dbEnv=Object.fromEntries(['NEO4J_URI','NEO4J_USERNAME','NEO4J_PASSWORD','NEO4J_DATABASE','NEON_DATABASE_URL','OPENAI_API_KEY','OPENAI_MODEL'].map(key=>[key,process.env[key]]));
+const dbEnv=Object.fromEntries(['NEO4J_URI','NEO4J_USERNAME','NEO4J_PASSWORD','NEO4J_DATABASE','NEON_DATABASE_URL','OPENAI_API_KEY','OPENAI_MODEL','PUBLIC_AI_ENABLED'].map(key=>[key,process.env[key]]));
 let windowStart=Date.now(),requests=0;
 const server=createServer(async(req,res)=>{
-  // Fixed routes are all read-only. No forwarded identity headers are trusted.
-  if(!authenticated(req.headers.authorization)){
+  // Only the bounded, read-only question endpoint is public. Raw DB browsing
+  // and metadata remain behind the site login.
+  const url=new URL(req.url,'http://localhost');
+  const comparison=url.pathname==='/api/compare';
+  if(url.pathname.startsWith('/api/')&&!comparison&&!authenticated(req.headers.authorization)){
     res.writeHead(401,{'WWW-Authenticate':'Basic realm="Card RAG Lab", charset="UTF-8"','Cache-Control':'no-store'});
     return res.end('Authentication required');
   }
   try{
-    const url=new URL(req.url,'http://localhost');
-    const comparison=url.pathname==='/api/compare';
     if(!(['GET','HEAD'].includes(req.method)||(comparison&&req.method==='POST'))){
       res.writeHead(405,{'Allow':'GET, HEAD, POST','Cache-Control':'no-store'});
       return res.end('Method not allowed');
