@@ -1,11 +1,18 @@
 # Card RAG Lab live server
 
-The published `/card-rag-lab/` GitHub Pages site remains a **mock demo**. GitHub Pages cannot execute this Node server or hold DB/OpenAI secrets. Deploy this folder as a separate HTTPS Node service, with its root directory set to `card-rag-lab-server`, build command `npm run build`, and start command `npm start` (Node 22+). The service serves both the UI and API on the same origin, so no CORS or browser-side DB credentials are needed.
+The published `/card-rag-lab/` GitHub Pages site remains a **mock demo**. GitHub Pages cannot execute this Node server or hold DB/OpenAI secrets. Deploy this folder as a separate HTTPS service, with its root directory set to `card-rag-lab-server`. The service serves both the UI and API on the same origin, so no CORS or browser-side DB credentials are needed.
+
+### Vercel
+
+Import the existing GitHub repository, set the Vercel project **Root Directory** to `card-rag-lab-server`, **Framework Preset** to Other, and add the environment variables below in Vercel Project Settings. The files in `public/` are static assets; `api/*.mjs` are Vercel Node Functions. The `vercel.json` in this folder intentionally does not rewrite routes. Deploy a preview first and verify `/api/connection` and `/api/data` with HTTP Basic authentication before opening broader access. Vercel function instances are ephemeral, so provider-level rate limits and spending controls are needed before sharing a paid AI endpoint widely.
+
+### Long-running Node host
+
+Use build command `npm run build` and start command `npm start` (Node 22+). Set `HOST=0.0.0.0` and `PORT` as assigned by the host. The local Node server has a simple in-memory comparison limit, but this is not a durable per-user quota.
 
 ## Server-only environment variables
 
-- `HOST=0.0.0.0` and `PORT` as assigned by the host.
-- `APP_USERNAME` and `APP_PASSWORD`: required by `server.mjs` on non-loopback interfaces. Protect these values and share the login only with intended users.
+- `APP_USERNAME` and `APP_PASSWORD`: required for the Vercel API and for `server.mjs` on non-loopback interfaces. Protect these values and share the login only with intended users.
 - `NEO4J_URI`, `NEO4J_DATABASE`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: use a dedicated read-only **database** principal; Aura console login is not a database password.
 - `NEON_DATABASE_URL`: a dedicated SQL-created read-only role with `SELECT`, not the Neon owner. Current PoC uses `public.node` and `public.edge`.
 - `OPENAI_API_KEY` and optional `OPENAI_MODEL`: required only when the user triggers comparison in API mode. This uses the OpenAI API, not a Codex/ChatGPT subscription. Never put an API key in the browser.
@@ -16,8 +23,8 @@ Store all secrets in the hosting provider's secret/environment-variable manager,
 
 - `GET /api/connection` checks the two DB connections.
 - `GET /api/schema` reads metadata.
-- `GET /api/data` reads actual `public.node` / `public.edge` rows from Neon and bounded nodes/relationships from Neo4j; each section is capped at 100 rows. The Data Explorer refreshes this on opening Live DB and on button press. It never substitutes mock records on failure.
-- `POST /api/compare` runs **only after** both DBs and `OPENAI_API_KEY` are configured. It sends at most the first 20 nodes and 20 edges from each DB to OpenAI and shows an exploratory answer. It is **not** full semantic retrieval/RAG and does not prove answer quality; no arbitrary SQL/Cypher is accepted.
+- `GET /api/data?offset=0&pageSize=50` reads actual `public.node` / `public.edge` rows from Neon and nodes/relationships from Neo4j. The Data Explorer paginates across the entire dataset, up to 100 rows per request. It never substitutes mock records on failure.
+- `POST /api/compare` runs **only after** both DBs and `OPENAI_API_KEY` are configured. It searches all nodes in each database for question keywords, then sends up to 50 matching rows per DB to OpenAI and shows an exploratory answer. It is **not** semantic/vector retrieval or exhaustive reasoning over all rows, and does not prove answer quality; no arbitrary SQL/Cypher is accepted.
 - Both databases currently have no card product data. Loading rows will make them visible in Live DB after refresh; no migration or copy is required for the existing Neon `node` / `edge` schema. The bundled `public/schema.sql` proposes a *different* card schema and must not be applied to this PoC without reconciling the model.
 
-Before claiming production-ready RAG, implement question-dependent search, data mapping, evidence/citation validation, pagination, robust per-user quotas, and a dataset synchronization policy between Neo4j and Neon.
+Before claiming production-ready RAG, implement ontology-specific relationship traversal, semantic/vector retrieval, ranking, evidence/citation validation, robust per-user quotas, and a dataset synchronization policy between Neo4j and Neon. The current keyword search scans the full dataset but only returns bounded matches, so synonyms or records without overlapping words may be missed.

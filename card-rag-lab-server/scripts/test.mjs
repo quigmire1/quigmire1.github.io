@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import worker from '../dist/server/index.js';
+import {handle} from '../lib/vercel-handler.mjs';
 const request=path=>new Request('https://test.example'+path);
 let r=await worker.fetch(request('/api/schema'),{});
 assert.equal((await r.json()).graph.status,'not_configured');
 let env={NEO4J_URI:'neo4j+s://example.databases.neo4j.io',NEO4J_USERNAME:'readonly',NEO4J_PASSWORD:'fixture-only',NEO4J_DATABASE:'neo4j',NEON_DATABASE_URL:'postgresql://readonly:fixture-only@ep-test.region.aws.neon.tech/test?sslmode=require'};
 let calls=[];
 globalThis.fetch=async (url,options)=>{calls.push({url,body:JSON.parse(options.body),headers:options.headers});
- if(url.includes('neo4j.io')) return Response.json({data:{fields:['ok'],values:[[1]]}},{status:202});
+ if(url.includes('api.openai.com'))return Response.json({output:[{type:'message',content:[{type:'output_text',text:'근거가 있는 답변'}]}],usage:{input_tokens:12}});
+ if(url.includes('neo4j.io')){
+  if(options.body.includes('MATCH (n) WHERE'))return Response.json({data:{fields:['id','labels','properties'],values:[['g1',['Card'],{name:'카드 A'}]]}},{status:202});
+  if(options.body.includes('MATCH (a)-[r]->(b) WHERE'))return Response.json({data:{fields:['id','source','type','target'],values:[['ge1','g1','HAS_BENEFIT','g2']]}},{status:202});
+  return Response.json({data:{fields:['ok'],values:[[1]]}},{status:202});
+ }
+ if(options.body.includes('LIKE ANY'))return Response.json({rows:[{node_id:'s1',node_type:'Card',node_name:'카드 A',reference:''}]});
+ if(options.body.includes('FROM public.edge WHERE'))return Response.json({rows:[{edge_id:'se1',start_node_id:'s1',end_node_id:'s2'}]});
  return Response.json({rows:[{ok:1}]});
 };
 r=await worker.fetch(request('/api/connection'),env);let payload=await r.json();
@@ -16,10 +24,22 @@ assert.ok(!JSON.stringify(payload).includes('fixture-only'));
 r=await worker.fetch(request('/api/schema'),env);payload=await r.json();assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');assert.ok(payload.graph.data.constraints);assert.ok(payload.sql.data.keys);
 r=await worker.fetch(request('/api/data'),env);payload=await r.json();assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');assert.ok(Array.isArray(payload.graph.data.nodes));assert.ok(Array.isArray(payload.sql.data.edges));
 assert.ok(calls.some(c=>c.body.query?.includes('FROM public.node')));
+r=await worker.fetch(request('/api/data?offset=150&pageSize=50'),env);payload=await r.json();assert.equal(payload.offset,150);
+assert.ok(calls.some(c=>c.body.query?.includes('OFFSET 150')));
+r=await worker.fetch(request('/api/data?offset=-1'),env);assert.equal(r.status,400);
 r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'test'})}),env);
 assert.equal(r.status,503);assert.ok(!(await r.text()).includes('fixture-only'));
+r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),{...env,OPENAI_API_KEY:'fixture-openai'});
+payload=await r.json();assert.equal(r.status,200);assert.equal(payload.engines.length,2);
+assert.ok(payload.engines[0].evidence.includes('ge1'));assert.ok(payload.engines[1].evidence.includes('se1'));
+assert.ok(calls.some(c=>c.body.query?.includes('LIKE ANY')&&c.body.params?.length));
+assert.ok(!JSON.stringify(payload).includes('fixture-openai'));
 assert.ok(calls.every(c=>c.url.startsWith('https://')));
 r=await worker.fetch(request('/api/schema'),{...env,NEO4J_URI:'https://evil.example',NEON_DATABASE_URL:'postgres://u:p@evil.example/db'});payload=await r.json();assert.equal(payload.graph.status,'configuration_error');assert.equal(payload.sql.status,'configuration_error');
 r=await worker.fetch(new Request('https://test.example/api/schema',{method:'POST'}),env);assert.equal(r.status,405);
 for(const path of ['/','/app.js','/data.js','/style.css','/schema.sql','/schema.cypher']){r=await worker.fetch(request(path),env);assert.equal(r.status,200,path)}
+process.env.APP_USERNAME='test-user';process.env.APP_PASSWORD='test-pass';
+r=await handle(request('/api/data'),'data');assert.equal(r.status,401);
+r=await handle(new Request('https://test.example/api/data',{headers:{Authorization:'Basic '+Buffer.from('test-user:test-pass').toString('base64')}}),'data');assert.equal(r.status,200);
+delete process.env.APP_USERNAME;delete process.env.APP_PASSWORD;
 console.log('Passed API route, secret redaction, read-only query, schema response, allowlist, and asset tests');
