@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import worker from '../dist/server/index.js';
+const request=path=>new Request('https://test.example'+path);
+let r=await worker.fetch(request('/api/schema'),{});
+assert.equal((await r.json()).graph.status,'not_configured');
+let env={NEO4J_URI:'neo4j+s://example.databases.neo4j.io',NEO4J_USERNAME:'readonly',NEO4J_PASSWORD:'fixture-only',NEO4J_DATABASE:'neo4j',NEON_DATABASE_URL:'postgresql://readonly:fixture-only@ep-test.region.aws.neon.tech/test?sslmode=require'};
+let calls=[];
+globalThis.fetch=async (url,options)=>{calls.push({url,body:JSON.parse(options.body),headers:options.headers});
+ if(url.includes('neo4j.io')) return Response.json({data:{fields:['ok'],values:[[1]]}},{status:202});
+ return Response.json({rows:[{ok:1}]});
+};
+r=await worker.fetch(request('/api/connection'),env);let payload=await r.json();
+assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');
+assert.equal(calls[0].body.accessMode,'Read');assert.equal(calls[1].body.query,'SELECT 1 AS ok');
+assert.ok(!JSON.stringify(payload).includes('fixture-only'));
+r=await worker.fetch(request('/api/schema'),env);payload=await r.json();assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');assert.ok(payload.graph.data.constraints);assert.ok(payload.sql.data.keys);
+r=await worker.fetch(request('/api/data'),env);payload=await r.json();assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');assert.ok(Array.isArray(payload.graph.data.nodes));assert.ok(Array.isArray(payload.sql.data.edges));
+assert.ok(calls.some(c=>c.body.query?.includes('FROM public.node')));
+r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'test'})}),env);
+assert.equal(r.status,503);assert.ok(!(await r.text()).includes('fixture-only'));
+assert.ok(calls.every(c=>c.url.startsWith('https://')));
+r=await worker.fetch(request('/api/schema'),{...env,NEO4J_URI:'https://evil.example',NEON_DATABASE_URL:'postgres://u:p@evil.example/db'});payload=await r.json();assert.equal(payload.graph.status,'configuration_error');assert.equal(payload.sql.status,'configuration_error');
+r=await worker.fetch(new Request('https://test.example/api/schema',{method:'POST'}),env);assert.equal(r.status,405);
+for(const path of ['/','/app.js','/data.js','/style.css','/schema.sql','/schema.cypher']){r=await worker.fetch(request(path),env);assert.equal(r.status,200,path)}
+console.log('Passed API route, secret redaction, read-only query, schema response, allowlist, and asset tests');
