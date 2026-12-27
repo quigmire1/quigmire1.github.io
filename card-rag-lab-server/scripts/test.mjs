@@ -30,6 +30,9 @@ r=await worker.fetch(request('/api/data?offset=-1'),env);assert.equal(r.status,4
 r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'test'})}),env);
 payload=await r.json();assert.equal(r.status,200);assert.equal(payload.engines.length,2);assert.ok(payload.engines[0].answer.includes('AI가 질문의 정답을 판정한 것은 아닙니다.'));
 assert.ok(!calls.some(c=>c.url.includes('api.openai.com')));
+r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),{...env,OPENAI_API_KEY:'fixture-openai'});
+assert.equal(r.status,200);assert.ok((await r.json()).engines[0].answer.includes('AI가 질문의 정답을 판정한 것은 아닙니다.'));
+assert.ok(!calls.some(c=>c.url.includes('api.openai.com')));
 r=await worker.fetch(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),{...env,OPENAI_API_KEY:'fixture-openai',PUBLIC_AI_ENABLED:'true'});
 payload=await r.json();assert.equal(r.status,200);assert.equal(payload.engines.length,2);
 assert.ok(payload.engines[0].evidence.includes('ge1'));assert.ok(payload.engines[1].evidence.includes('se1'));
