@@ -6,6 +6,8 @@ The published `/card-rag-lab/` GitHub Pages site remains a **mock demo**. GitHub
 
 Import the existing GitHub repository, set the Vercel project **Root Directory** to `card-rag-lab-server`, **Framework Preset** to Other, and add the environment variables below in Vercel Project Settings. The files in `public/` are static assets; `api/*.mjs` are Vercel Node Functions. The `vercel.json` in this folder intentionally does not rewrite routes. Deploy a preview first and verify `/api/connection` and `/api/data` with HTTP Basic authentication before opening broader access. Vercel function instances are ephemeral, so provider-level rate limits and spending controls are needed before sharing a paid AI endpoint widely.
 
+The current deployment is at `https://card-rag-lab-server.vercel.app/`. It was deployed with the Vercel CLI from this folder; the GitHub login connection was unavailable, so Git pushes **do not automatically redeploy it**. After changing code, run the tests and redeploy from this folder with `vercel deploy --prod`. The UI opens on Live Data Explorer, and entering the site login retrieves current DB rows. Refresh the Data Explorer to read rows inserted after login.
+
 ### Long-running Node host
 
 Use build command `npm run build` and start command `npm start` (Node 22+). Set `HOST=0.0.0.0` and `PORT` as assigned by the host. The local Node server has a simple in-memory comparison limit, but this is not a durable per-user quota.
@@ -13,7 +15,7 @@ Use build command `npm run build` and start command `npm start` (Node 22+). Set 
 ## Server-only environment variables
 
 - `APP_USERNAME` and `APP_PASSWORD`: required for the Vercel API and for `server.mjs` on non-loopback interfaces. Protect these values and share the login only with intended users.
-- `NEO4J_URI`, `NEO4J_DATABASE`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: use a dedicated read-only **database** principal; Aura console login is not a database password.
+- `NEO4J_URI`, `NEO4J_DATABASE`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: prefer a dedicated read-only **database** principal; Aura console login is not a database password. The current Aura Free instance does not permit creating that principal, so its generated write-capable database credential is used only as a Vercel secret behind the authenticated, fixed-query API. This is a residual risk; do not add arbitrary Cypher endpoints.
 - `NEON_DATABASE_URL`: a dedicated SQL-created read-only role with `SELECT`, not the Neon owner. Current PoC uses `public.node` and `public.edge`.
 - `OPENAI_API_KEY` and optional `OPENAI_MODEL`: required only when the user triggers comparison in API mode. This uses the OpenAI API, not a Codex/ChatGPT subscription. Never put an API key in the browser.
 
