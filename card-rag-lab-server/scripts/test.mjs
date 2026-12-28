@@ -43,8 +43,10 @@ r=await worker.fetch(request('/api/schema'),{...env,NEO4J_URI:'https://evil.exam
 r=await worker.fetch(new Request('https://test.example/api/schema',{method:'POST'}),env);assert.equal(r.status,405);
 for(const path of ['/','/app.js','/data.js','/style.css','/schema.sql','/schema.cypher']){r=await worker.fetch(request(path),env);assert.equal(r.status,200,path)}
 process.env.APP_USERNAME='test-user';process.env.APP_PASSWORD='test-pass';
-r=await handle(request('/api/data'),'data');assert.equal(r.status,401);
-r=await handle(new Request('https://test.example/api/data',{headers:{Authorization:'Basic '+Buffer.from('test-user:test-pass').toString('base64')}}),'data');assert.equal(r.status,200);
+r=await handle(request('/api/data'),'data');assert.equal(r.status,200);
+r=await handle(request('/api/schema'),'schema');assert.equal(r.status,200);
+r=await handle(request('/api/connection'),'connection');assert.equal(r.status,401);
+r=await handle(new Request('https://test.example/api/connection',{headers:{Authorization:'Basic '+Buffer.from('test-user:test-pass').toString('base64')}}),'connection');assert.equal(r.status,200);
 Object.assign(process.env,env);
 r=await handle(new Request('https://test.example/api/compare',{method:'POST',body:JSON.stringify({question:'카드 A는?'})}),'compare');
 assert.equal(r.status,200);assert.ok((await r.json()).engines[0].answer.includes('검색어와 일치하는'));

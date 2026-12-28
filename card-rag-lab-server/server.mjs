@@ -34,7 +34,7 @@ const server=createServer(async(req,res)=>{
   // and metadata remain behind the site login.
   const url=new URL(req.url,'http://localhost');
   const comparison=url.pathname==='/api/compare';
-  if(url.pathname.startsWith('/api/')&&!comparison&&!authenticated(req.headers.authorization)){
+  if(url.pathname==='/api/connection'&&!authenticated(req.headers.authorization)){
     res.writeHead(401,{'WWW-Authenticate':'Basic realm="Card RAG Lab", charset="UTF-8"','Cache-Control':'no-store'});
     return res.end('Authentication required');
   }
