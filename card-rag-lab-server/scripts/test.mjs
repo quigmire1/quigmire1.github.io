@@ -14,7 +14,7 @@ globalThis.fetch=async (url,options)=>{calls.push({url,body:JSON.parse(options.b
   return Response.json({data:{fields:['ok'],values:[[1]]}},{status:202});
  }
  if(options.body.includes('LIKE ANY'))return Response.json({rows:[{node_id:'s1',node_type:'Card',node_name:'카드 A',reference:''}]});
- if(options.body.includes('FROM public.edge WHERE'))return Response.json({rows:[{edge_id:'se1',start_node_id:'s1',end_node_id:'s2'}]});
+ if(options.body.includes('FROM public.edges WHERE'))return Response.json({rows:[{edge_id:'se1',relation_type:'HAS_BENEFIT',start_node_id:'s1',end_node_id:'s2'}]});
  return Response.json({rows:[{ok:1}]});
 };
 r=await worker.fetch(request('/api/connection'),env);let payload=await r.json();
@@ -23,7 +23,9 @@ assert.equal(calls[0].body.accessMode,'Read');assert.equal(calls[1].body.query,'
 assert.ok(!JSON.stringify(payload).includes('fixture-only'));
 r=await worker.fetch(request('/api/schema'),env);payload=await r.json();assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');assert.ok(payload.graph.data.constraints);assert.ok(payload.sql.data.keys);
 r=await worker.fetch(request('/api/data'),env);payload=await r.json();assert.equal(payload.graph.status,'connected');assert.equal(payload.sql.status,'connected');assert.ok(Array.isArray(payload.graph.data.nodes));assert.ok(Array.isArray(payload.sql.data.edges));
-assert.ok(calls.some(c=>c.body.query?.includes('FROM public.node')));
+assert.ok(calls.some(c=>c.body.query?.includes('FROM public.nodes')));
+assert.ok(calls.some(c=>c.body.query?.includes('FROM public.edges')));
+assert.ok(!calls.some(c=>/FROM public\.(?:node|edge)(?!s)\b/.test(c.body.query||'')));
 r=await worker.fetch(request('/api/data?offset=150&pageSize=50'),env);payload=await r.json();assert.equal(payload.offset,150);
 assert.ok(calls.some(c=>c.body.query?.includes('OFFSET 150')));
 r=await worker.fetch(request('/api/data?offset=-1'),env);assert.equal(r.status,400);

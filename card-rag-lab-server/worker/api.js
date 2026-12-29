@@ -15,8 +15,8 @@ const graphDataQueries=(offset,limit)=>[
   ['edges', `MATCH (a)-[r]->(b) RETURN elementId(r) AS id, elementId(a) AS source, type(r) AS type, elementId(b) AS target, properties(r) AS properties ORDER BY id SKIP ${offset} LIMIT ${limit}`]
 ];
 const sqlDataQueries=(offset,limit)=>[
-  ['nodes', `SELECT node_id, node_type, node_name, reference FROM public.node ORDER BY node_id LIMIT ${limit} OFFSET ${offset}`],
-  ['edges', `SELECT edge_id, start_node_id, start_node_name, end_node_id, end_node_name, reference FROM public.edge ORDER BY edge_id LIMIT ${limit} OFFSET ${offset}`]
+  ['nodes', `SELECT node_id, node_type, node_name, description, reference FROM public.nodes ORDER BY node_id LIMIT ${limit} OFFSET ${offset}`],
+  ['edges', `SELECT edge_id, relation_type, start_node_id, end_node_id FROM public.edges ORDER BY edge_id LIMIT ${limit} OFFSET ${offset}`]
 ];
 const now=()=>Date.now();
 const safeJson=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -103,9 +103,9 @@ async function compareApi(request,env){
  try{graph=graphConfig(env);sql=sqlConfig(env)}catch(e){return safeJson({error:e.dbStatus?e.message:'DB 설정 오류'},503)}
  if(!graph||!sql)return safeJson({error:'두 DB가 모두 연결되어야 비교할 수 있습니다.'},503);
  const graphQuery=`MATCH (n) WHERE any(term IN $terms WHERE any(k IN keys(n) WHERE toLower(toString(n[k])) CONTAINS term) OR any(label IN labels(n) WHERE toLower(label) CONTAINS term)) RETURN elementId(n) AS id, labels(n) AS labels, properties(n) AS properties LIMIT 50`;
- const sqlQuery=`SELECT node_id,node_type,node_name,reference FROM public.node WHERE lower(concat_ws(' ',node_id,node_type,node_name,reference)) LIKE ANY($1::text[]) ORDER BY node_id LIMIT 50`;
+ const sqlQuery=`SELECT node_id,node_type,node_name,description,reference FROM public.nodes WHERE lower(concat_ws(' ',node_id,node_type,node_name,description,reference)) LIKE ANY($1::text[]) ORDER BY node_id LIMIT 50`;
  const graphEdgeQuery='MATCH (a)-[r]->(b) WHERE elementId(a) IN $ids OR elementId(b) IN $ids RETURN elementId(r) AS id, elementId(a) AS source, properties(a) AS sourceProperties, type(r) AS type, elementId(b) AS target, properties(b) AS targetProperties, properties(r) AS properties LIMIT 100';
- const sqlEdgeQuery='SELECT edge_id,start_node_id,start_node_name,end_node_id,end_node_name,reference FROM public.edge WHERE start_node_id = ANY($1::text[]) OR end_node_id = ANY($1::text[]) ORDER BY edge_id LIMIT 100';
+ const sqlEdgeQuery='SELECT edge_id,relation_type,start_node_id,end_node_id FROM public.edges WHERE start_node_id = ANY($1::text[]) OR end_node_id = ANY($1::text[]) ORDER BY edge_id LIMIT 100';
  let matches,edges,latencies;
  try{
   const timed=async(fn,...args)=>{const start=now();const rows=await fn(...args);return {rows,ms:now()-start}};
